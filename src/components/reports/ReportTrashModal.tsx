@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { analyzeTrashImage, uploadReportImage } from '../../lib/gemini'
 import {
   GPS_ACCURACY_LIMIT_M,
-  getCurrentPosition,
   getPositionWithAccuracyRetry,
   isGpsAccuracyAcceptable,
 } from '../../lib/geo'
@@ -18,6 +17,8 @@ import type { Report, ReportWasteCategory, TrashAnalysis } from '../../types/dat
 import { WasteCategoryPicker } from './WasteCategoryPicker'
 import { SeverityPicker } from './SeverityPicker'
 import { ReportPinMap } from './ReportPinMap'
+import { PinStatus } from './PinStatus'
+import { useReportPin } from './useReportPin'
 import { Button } from '../ui/Button'
 import { Modal } from '../ui/Modal'
 import { NearbyReportPrompt } from './NearbyReportPrompt'
@@ -58,7 +59,6 @@ export function ReportTrashModal({
   const [file, setFile] = useState<File | null>(null)
   const [cameraOn, setCameraOn] = useState(false)
   const [manualSeverity, setManualSeverity] = useState(6)
-  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null)
   const [note, setNote] = useState('')
   const [wasteCategories, setWasteCategories] = useState<ReportWasteCategory[]>([])
   const [status, setStatus] = useState<string | null>(null)
@@ -108,20 +108,11 @@ export function ReportTrashModal({
     )
   }
 
-  useEffect(() => {
-    if (!open || !file || pin) return
-    let cancel = false
-    getCurrentPosition()
-      .then((position) => {
-        if (!cancel) setPin({ lat: position.coords.latitude, lng: position.coords.longitude })
-      })
-      .catch(() => {
-        if (!cancel) setPin({ lat: city.center.lat, lng: city.center.lng })
-      })
-    return () => {
-      cancel = true
-    }
-  }, [open, file, pin, city.center.lat, city.center.lng])
+  // GPS pin; never silently falls back to the city centre (see useReportPin).
+  const { pin, setPin, source: pinSource, retry: retryPin, reset: resetPin, needsManualPin } = useReportPin(
+    open && !!file,
+    city.center,
+  )
 
   const handleFileChange = (selected: File | null) => {
     if (!selected) return
@@ -298,6 +289,10 @@ export function ReportTrashModal({
   }
 
   const handleSubmit = () => {
+    if (needsManualPin) {
+      setStatus("We couldn't get your location. Drag the pin onto the exact spot first (or open Ramani-Taka in your browser).")
+      return
+    }
     if (wasteCategories.length === 0) {
       setStatus('Pick at least one waste type.')
       return
@@ -310,7 +305,7 @@ export function ReportTrashModal({
     setPreview(null)
     setFile(null)
     setManualSeverity(6)
-    setPin(null)
+    resetPin()
     setNote('')
     setWasteCategories([])
     setStatus(null)
@@ -437,7 +432,8 @@ export function ReportTrashModal({
                   lng={pin.lng}
                   onChange={(lat, lng) => setPin({ lat, lng })}
                 />
-              ) : (
+              ) : null}
+              {pin ? <PinStatus source={pinSource} onRetry={retryPin} /> : (
                 <p className="text-xs text-[var(--text-muted)]">
                   Add a photo and the pin will appear. Drag it onto the pile.
                 </p>

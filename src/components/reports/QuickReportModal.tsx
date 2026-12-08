@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { resolvePlace } from '../../lib/wards'
 import { getSessionId } from '../../lib/session'
@@ -16,6 +16,8 @@ import type { Report, ReportWasteCategory, TrashAnalysis } from '../../types/dat
 import { WasteCategoryPicker } from './WasteCategoryPicker'
 import { SeverityPicker } from './SeverityPicker'
 import { ReportPinMap } from './ReportPinMap'
+import { PinStatus } from './PinStatus'
+import { useReportPin } from './useReportPin'
 import { Button } from '../ui/Button'
 import { Modal } from '../ui/Modal'
 import { NearbyReportPrompt } from './NearbyReportPrompt'
@@ -27,19 +29,6 @@ interface QuickReportModalProps {
   onReported: (report?: { id: string; latitude: number; longitude: number }) => void
   activeReports?: Report[]
   onViewExistingReport?: (report: Report) => void
-}
-
-function getCurrentPosition(): Promise<GeolocationPosition> {
-  return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) {
-      reject(new Error('Geolocation is not supported'))
-      return
-    }
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: true,
-      timeout: 15000,
-    })
-  })
 }
 
 const AUTO_APPROVE = import.meta.env.VITE_AUTO_APPROVE_REPORTS !== 'false'
@@ -56,19 +45,23 @@ export function QuickReportModal({
   const [extraFiles, setExtraFiles] = useState<File[]>([])
   const [preview, setPreview] = useState<string | null>(null)
   const [severity, setSeverity] = useState(6)
-  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null)
   const [note, setNote] = useState('')
   const [wasteCategories, setWasteCategories] = useState<ReportWasteCategory[]>([])
   const [status, setStatus] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [nearbyDuplicate, setNearbyDuplicate] = useState<Report | null>(null)
   const [skipDuplicateCheck, setSkipDuplicateCheck] = useState(false)
+  // GPS pin; never silently falls back to the city centre (see useReportPin).
+  const { pin, setPin, source: pinSource, retry: retryPin, reset: resetPin, needsManualPin } = useReportPin(
+    open && !!file,
+    city.center,
+  )
 
   const reset = () => {
     setFile(null)
     setPreview(null)
     setSeverity(6)
-    setPin(null)
+    resetPin()
     setNote('')
     setWasteCategories([])
     setStatus(null)
@@ -81,25 +74,14 @@ export function QuickReportModal({
     onClose()
   }
 
-  useEffect(() => {
-    if (!open || !file || pin) return
-    let cancel = false
-    getCurrentPosition()
-      .then((position) => {
-        if (!cancel) setPin({ lat: position.coords.latitude, lng: position.coords.longitude })
-      })
-      .catch(() => {
-        if (!cancel) setPin({ lat: city.center.lat, lng: city.center.lng })
-      })
-    return () => {
-      cancel = true
-    }
-  }, [open, file, pin, city.center.lat, city.center.lng])
-
   const submitReport = async (forceDuplicate = false) => {
     if (!file || wasteCategories.length === 0) return
     if (!pin) {
       setStatus('Still finding the pin. Drag it onto the pile once the map appears.')
+      return
+    }
+    if (needsManualPin) {
+      setStatus('We couldn\'t get your location. Drag the pin onto the exact spot first (or open Ramani-Taka in your browser).')
       return
     }
     setSubmitting(true)
@@ -332,7 +314,7 @@ export function QuickReportModal({
         ) : (
           <p className="text-xs text-[var(--text-muted)]">Finding your location…</p>
         )}
-        <p className="mt-1 text-[10px] text-[var(--text-muted)]">Drag the pin onto the pile.</p>
+        <PinStatus source={pinSource} onRetry={retryPin} />
       </div>
       <label className="mb-3 block text-xs font-semibold text-[var(--text-primary)]">
         Note (optional)
