@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Modal } from '../ui/Modal'
 import { PhotoPicker } from '../reports/PhotoPicker'
 import { ReportPinMap } from '../reports/ReportPinMap'
+import { PinStatus } from '../reports/PinStatus'
+import { useReportPin } from '../reports/useReportPin'
 import { SignInButton } from '../auth/SignInButton'
 import { useAuth } from '../../hooks/useAuth'
 import { useCity } from '../../lib/CityContext'
-import { getCurrentPosition } from '../../lib/geo'
 import { compressImageFile, uploadCleanupMedia } from '../../lib/uploads'
 import { addMapFeature, STATUS_OPTIONS, type FeatureKind } from '../../lib/mapFeatures'
 
@@ -23,7 +24,8 @@ export function PinFeatureModal({
   const city = useCity()
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
-  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null)
+  // GPS pin; never silently falls back to the city centre (see useReportPin).
+  const { pin, setPin, source: pinSource, retry: retryPin, reset: resetPin, needsManualPin } = useReportPin(!!kind, city.center)
   const [status, setStatus] = useState('ok')
   const [origin, setOrigin] = useState<'planted' | 'existing'>('existing')
   const [species, setSpecies] = useState('')
@@ -32,22 +34,10 @@ export function PinFeatureModal({
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
-  // Reset when opened for a kind, and find where the person is standing.
-  useEffect(() => {
-    if (!kind) return
-    let cancelled = false
-    void getCurrentPosition()
-      .then((p) => !cancelled && setPin({ lat: p.coords.latitude, lng: p.coords.longitude }))
-      .catch(() => !cancelled && setPin({ lat: city.center.lat, lng: city.center.lng }))
-    return () => {
-      cancelled = true
-    }
-  }, [kind, city.center.lat, city.center.lng])
-
   const reset = () => {
     setFile(null)
     setPreview(null)
-    setPin(null)
+    resetPin()
     setStatus(kind === 'tree' ? 'alive' : 'ok')
     setOrigin('existing')
     setSpecies('')
@@ -67,6 +57,10 @@ export function PinFeatureModal({
 
   const save = async () => {
     if (!user || !pin) return
+    if (needsManualPin) {
+      setMessage("We couldn't get your location. Drag the pin onto the exact spot first.")
+      return
+    }
     setBusy(true)
     setMessage(null)
     try {
@@ -169,7 +163,7 @@ export function PinFeatureModal({
             ) : (
               <p className="text-xs text-[#71867f]">Finding your location…</p>
             )}
-            <p className="mt-1 text-[11px] text-[#71867f]">Drag the pin onto the exact spot.</p>
+            <PinStatus source={pinSource} onRetry={retryPin} />
           </div>
 
           <textarea

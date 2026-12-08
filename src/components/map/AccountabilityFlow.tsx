@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useCity } from '../../lib/CityContext'
-import { complaintMailto } from '../../lib/wards'
+import { EscalateToAuthorities } from './EscalateToAuthorities'
 
 export interface AccountabilityStep {
   role: string
@@ -166,12 +166,8 @@ export function AccountabilityFlow({
         ))}
       </ol>
 
-      <a
-        href={complaintMailto(areaName, reportId, city.slug)}
-        className="mt-3 inline-flex w-full items-center justify-center rounded-lg border border-[var(--brand-teal)]/30 bg-[var(--brand-teal)]/10 px-3 py-2 text-xs font-semibold text-[var(--brand-teal)]"
-      >
-        File a complaint with responsible officials →
-      </a>
+      {/* Logged in-app with confirmation; email/WhatsApp/copy as extras (see EscalateToAuthorities). */}
+      {isDemo ? null : <EscalateToAuthorities reportId={reportId} areaName={areaName} citySlug={city.slug} />}
     </div>
   )
 }
