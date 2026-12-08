@@ -17,6 +17,7 @@ import { WasteCategoryPicker } from './WasteCategoryPicker'
 import { SeverityPicker } from './SeverityPicker'
 import { ReportPinMap } from './ReportPinMap'
 import { PinStatus } from './PinStatus'
+import { InAppBrowserNotice } from './InAppBrowserNotice'
 import { useReportPin } from './useReportPin'
 import { Button } from '../ui/Button'
 import { Modal } from '../ui/Modal'
@@ -237,6 +238,7 @@ export function QuickReportModal({
       <p className="mb-3 text-sm text-[var(--text-muted)]">
         No login needed. Photo + location only.
       </p>
+      <InAppBrowserNotice />
       {nearbyDuplicate ? (
         <NearbyReportPrompt
           report={nearbyDuplicate}
@@ -310,7 +312,9 @@ export function QuickReportModal({
       <div className="mb-3">
         <p className="mb-1 text-xs font-semibold text-[var(--text-primary)]">Pin</p>
         {pin ? (
-          <ReportPinMap lat={pin.lat} lng={pin.lng} onChange={(lat, lng) => setPin({ lat, lng })} />
+          <ReportPinMap
+            hideMarker={pinSource === 'fallback'}
+            zoom={pinSource === 'fallback' ? 13 : 16} lat={pin.lat} lng={pin.lng} onChange={(lat, lng) => setPin({ lat, lng })} />
         ) : (
           <p className="text-xs text-[var(--text-muted)]">Finding your location…</p>
         )}

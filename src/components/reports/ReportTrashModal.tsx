@@ -428,6 +428,8 @@ export function ReportTrashModal({
               <p className="mb-1 text-xs font-semibold text-[var(--text-primary)]">Pin</p>
               {pin ? (
                 <ReportPinMap
+            hideMarker={pinSource === 'fallback'}
+            zoom={pinSource === 'fallback' ? 13 : 16}
                   lat={pin.lat}
                   lng={pin.lng}
                   onChange={(lat, lng) => setPin({ lat, lng })}

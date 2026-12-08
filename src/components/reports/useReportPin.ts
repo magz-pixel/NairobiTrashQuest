@@ -8,8 +8,8 @@ interface Pin {
 
 /**
  * The report pin. Uses the phone's GPS; if that fails (permission denied, or an in-app browser
- * such as TikTok's blocking location) the pin starts at the city centre but is marked `fallback`
- * and the report can't be sent until the person drags it onto the real spot. Previously the
+ * such as TikTok's blocking location) the source is `fallback`: the map opens on the city without
+ * a pin, and the report can't be sent until the person taps where the trash is. Previously the
  * centre was used silently, which stacked unrelated reports on one CBD point.
  */
 export function useReportPin(active: boolean, center: Pin) {
