@@ -17,6 +17,7 @@ import type { Report, ReportWasteCategory, TrashAnalysis } from '../../types/dat
 import { WasteCategoryPicker } from './WasteCategoryPicker'
 import { SeverityPicker } from './SeverityPicker'
 import { ReportPinMap } from './ReportPinMap'
+import { PhotoPicker } from './PhotoPicker'
 import { PinStatus } from './PinStatus'
 import { useReportPin } from './useReportPin'
 import { Button } from '../ui/Button'
@@ -53,11 +54,8 @@ export function ReportTrashModal({
 }: ReportTrashModalProps) {
   const { user } = useAuth()
   const city = useCity()
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const videoRef = useRef<HTMLVideoElement>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [file, setFile] = useState<File | null>(null)
-  const [cameraOn, setCameraOn] = useState(false)
   const [manualSeverity, setManualSeverity] = useState(6)
   const [note, setNote] = useState('')
   const [wasteCategories, setWasteCategories] = useState<ReportWasteCategory[]>([])
@@ -67,46 +65,6 @@ export function ReportTrashModal({
   const [skipDuplicateCheck, setSkipDuplicateCheck] = useState(false)
   const [gpsWarning, setGpsWarning] = useState<PreparedReport | null>(null)
   const preparedRef = useRef<PreparedReport | null>(null)
-  const streamRef = useRef<MediaStream | null>(null)
-
-  const stopCamera = () => {
-    streamRef.current?.getTracks().forEach((t) => t.stop())
-    streamRef.current = null
-    setCameraOn(false)
-  }
-
-  const startCamera = async () => {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'environment' },
-    })
-    streamRef.current = stream
-    if (videoRef.current) {
-      videoRef.current.srcObject = stream
-      await videoRef.current.play()
-    }
-    setCameraOn(true)
-  }
-
-  const capturePhoto = () => {
-    const video = videoRef.current
-    if (!video) return
-    const canvas = document.createElement('canvas')
-    canvas.width = video.videoWidth
-    canvas.height = video.videoHeight
-    const ctx = canvas.getContext('2d')
-    ctx?.drawImage(video, 0, 0)
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) return
-        const captured = new File([blob], 'report.jpg', { type: 'image/jpeg' })
-        setFile(captured)
-        setPreview(URL.createObjectURL(captured))
-        stopCamera()
-      },
-      'image/jpeg',
-      0.9,
-    )
-  }
 
   // GPS pin; never silently falls back to the city centre (see useReportPin).
   const { pin, setPin, source: pinSource, retry: retryPin, reset: resetPin, needsManualPin } = useReportPin(
@@ -118,7 +76,6 @@ export function ReportTrashModal({
     if (!selected) return
     setFile(selected)
     setPreview(URL.createObjectURL(selected))
-    stopCamera()
   }
 
   const finishInsert = async (prepared: PreparedReport) => {
@@ -301,7 +258,6 @@ export function ReportTrashModal({
   }
 
   const handleClose = () => {
-    stopCamera()
     setPreview(null)
     setFile(null)
     setManualSeverity(6)
@@ -377,51 +333,17 @@ export function ReportTrashModal({
           </div>
         ) : (
           <>
-            {cameraOn ? (
-              <video
-                ref={videoRef}
-                className="aspect-video w-full rounded-lg bg-black"
-                muted
-                playsInline
-              />
-            ) : preview ? (
-              <img
-                src={preview}
-                alt="Preview"
-                className="aspect-video w-full rounded-lg object-cover"
-              />
+            {/* Native phone camera via <input capture> (PhotoPicker), same as the guest form. The old
+                in-page getUserMedia camera attached its stream before the <video> existed, so it
+                often showed a black box and captured nothing. */}
+            {preview ? (
+              <img src={preview} alt="Preview" className="aspect-video w-full rounded-lg object-cover" />
             ) : (
               <div className="flex aspect-video items-center justify-center rounded-lg border border-dashed border-[var(--border-subtle)] bg-canvas text-sm text-[var(--text-muted)]">
-                Capture or upload a photo
+                Take a photo of the trash, or choose one from your gallery
               </div>
             )}
-
-            <div className="flex flex-wrap gap-2">
-              {!cameraOn && (
-                <Button type="button" variant="ghost" onClick={startCamera}>
-                  Open camera
-                </Button>
-              )}
-              {cameraOn && (
-                <Button type="button" onClick={capturePhoto}>
-                  Capture
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                From gallery
-              </Button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
-              />
-            </div>
+            <PhotoPicker hasPhoto={!!file} onPick={(f) => handleFileChange(f)} />
 
             <SeverityPicker value={manualSeverity} onChange={setManualSeverity} />
             <div>
