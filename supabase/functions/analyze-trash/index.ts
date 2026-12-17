@@ -4,9 +4,11 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1'
 
 /*
  * Abuse limits (each Gemini call costs money). Uses public.rate_limit_hit from migration 029.
- * Per caller (IP): 30 checks/hour. Whole app: 3,000 checks/day. Images: ~4 MB max.
+ * Per caller (IP): 150 checks/hour. Kenyan mobile carriers put many people behind one public IP
+ * (carrier NAT), so a low per-IP cap would throttle real users during a spike. Whole app:
+ * 3,000 checks/day (cost ceiling). Images: ~4 MB max.
  */
-const PER_IP_PER_HOUR = 30
+const PER_IP_PER_HOUR = 150
 const GLOBAL_PER_DAY = 3000
 const MAX_BASE64_CHARS = 5_600_000 // ≈ 4 MB image
 

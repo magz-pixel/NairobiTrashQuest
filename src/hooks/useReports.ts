@@ -80,16 +80,32 @@ export function useReports(
 
   useEffect(() => {
     if (!isSupabaseConfigured) return
+    // Apply each change in place. Re-downloading the whole list on every change meant every open
+    // map re-fetched all reports whenever anyone reported anything: fine at 10 users, a data-quota
+    // and battery problem at 1,000.
+    const shown = new Set(['active', 'verified_cleared', 'pending', 'flagged'])
     const channel = supabase
-      .channel('reports-all')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'reports' }, () => {
-        fetchReports()
+      .channel(`reports-${citySlug}-${Math.random().toString(36).slice(2)}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reports', filter: `city=eq.${citySlug}` }, (payload) => {
+        setAllReports((prev) => {
+          if (payload.eventType === 'DELETE') {
+            const id = (payload.old as { id?: string }).id
+            return id ? prev.filter((r) => r.id !== id) : prev
+          }
+          const row = normalizeReport(payload.new as Record<string, unknown>)
+          if (!shown.has(row.status)) return prev.filter((r) => r.id !== row.id)
+          const i = prev.findIndex((r) => r.id === row.id)
+          if (i === -1) return [row, ...prev]
+          const next = prev.slice()
+          next[i] = row
+          return next
+        })
       })
       .subscribe()
     return () => {
-      supabase.removeChannel(channel)
+      void supabase.removeChannel(channel)
     }
-  }, [fetchReports])
+  }, [citySlug])
 
   const reports = useMemo(() => {
     let list = allReports
