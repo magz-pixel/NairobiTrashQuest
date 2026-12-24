@@ -1,3 +1,4 @@
+import { RacePromo } from '../components/hub/RacePromo'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { SiteFooter } from '../components/site/SiteNav'
@@ -188,6 +189,8 @@ export function HubPage() {
             </div>
           </div>
         </section>
+
+        <RacePromo />
 
         <RegionSection />
 
