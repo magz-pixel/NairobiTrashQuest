@@ -32,9 +32,8 @@ const RaceLeaderboardPage = lazy(() =>
 const RaceMarshalPage = lazy(() =>
   import('./pages/RaceMarshalPage').then((m) => ({ default: m.RaceMarshalPage })),
 )
-const RaceRegisterPage = lazy(() =>
-  import('./pages/RaceRegisterPage').then((m) => ({ default: m.RaceRegisterPage })),
-)
+const RaceS3Page = lazy(() => import('./pages/RaceS3Page').then((m) => ({ default: m.RaceS3Page })))
+const RaceOrganiserPage = lazy(() => import('./pages/RaceOrganiserPage').then((m) => ({ default: m.RaceOrganiserPage })))
 
 /**
  * Mapbox routing experiment (~490 KB gzipped). Dev only: in production builds this is `null`,
@@ -47,7 +46,6 @@ const LEGACY_TO_NAIROBI = [
   '/me',
   '/cleanups',
   '/cleanups/manage',
-  '/race',
   '/race/leaderboard',
   '/race/marshal',
   '/race/admin',
@@ -70,7 +68,8 @@ const ROUTE_TITLES: [string, string][] = [
   ['/race/leaderboard', 'Leaderboard'],
   ['/race/marshal', 'Marshal login'],
   ['/race/admin', 'Race console'],
-  ['/race', 'Race'],
+  ['/race/organiser', 'Race organiser desk'],
+  ['/race', 'Amazing Trash Race Kampala'],
   ['/funds/manage', 'Fund console'],
   ['/funds', 'Public ledger'],
   ['/map', 'Trash map'],
@@ -138,6 +137,9 @@ function App() {
           <Route path="/install" element={<InstallPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/story" element={<Lazy><StoryPage /></Lazy>} />
+          {/* Amazing Trash Race · Season 3 · Kampala: one short link for every bio, poster and WhatsApp group. */}
+          <Route path="/race" element={<Lazy><RaceS3Page /></Lazy>} />
+          <Route path="/race/organiser" element={<Lazy><RaceOrganiserPage /></Lazy>} />
           {LEGACY_TO_NAIROBI.map((path) => (
             <Route key={path} path={path} element={<Navigate to={`/nairobi${path}`} replace />} />
           ))}
@@ -148,7 +150,8 @@ function App() {
             <Route path="me" element={<ImpactMePage />} />
             <Route path="cleanups" element={<Lazy><CleanupsPage /></Lazy>} />
             <Route path="cleanups/manage" element={<Lazy><CleanupsManagePage /></Lazy>} />
-            <Route path="race" element={<Lazy><RaceRegisterPage /></Lazy>} />
+            {/* Old per-city race links go to the current season. */}
+            <Route path="race" element={<Navigate to="/race" replace />} />
             <Route path="race/leaderboard" element={<Lazy><RaceLeaderboardPage /></Lazy>} />
             <Route path="race/marshal" element={<Lazy><RaceMarshalPage /></Lazy>} />
             <Route path="race/admin" element={<Lazy><RaceAdminPage /></Lazy>} />
